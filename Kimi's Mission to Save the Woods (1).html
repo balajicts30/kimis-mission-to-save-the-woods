@@ -1,0 +1,2637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Kimi's Mission to Save the Woods</title>
+<style>
+  /* =========================================================
+     CORE RESET & 9:16 RESPONSIVE PORTRAIT SHELL
+     ========================================================= */
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #0b2220 0%, #040b0e 70%, #020507 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #e8fff4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #game-shell {
+    position: relative;
+    width: 100vw;
+    height: 100dvh;
+    max-width: calc(100dvh * 9 / 16);
+    max-height: calc(100vw * 16 / 9);
+    aspect-ratio: 9 / 16;
+    background: #041214;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(0, 255, 140, 0.15), 0 20px 60px rgba(0, 0, 0, 0.85);
+    border-radius: 14px;
+    border: 1px solid rgba(52, 211, 153, 0.25);
+  }
+
+  #game-shell:fullscreen,
+  #game-shell:-webkit-full-screen,
+  #game-shell.expanded-mode {
+    width: 100vw;
+    height: 100dvh;
+    max-width: calc(100dvh * 9 / 16);
+    max-height: calc(100vw * 16 / 9);
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+
+  :fullscreen, :-webkit-full-screen {
+    background: #020507;
+  }
+
+  #game-shell.expanded-mode {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    z-index: 9999;
+  }
+
+  @media (max-aspect-ratio: 9/16) {
+    #game-shell {
+      border-radius: 0;
+      border: none;
+      max-width: 100vw;
+      max-height: 100dvh;
+      width: 100vw;
+      height: 100dvh;
+    }
+  }
+
+  /* =========================================================
+     LAYER 1: GAME CANVAS (z-index: 1)
+     ========================================================= */
+  canvas#game-canvas {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* =========================================================
+     LAYER 40: COMPACT TOP-RIGHT UTILITY BAR (MUTE + FULLSCREEN)
+     ========================================================= */
+  #top-utility-bar {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .util-btn {
+    pointer-events: auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(52, 211, 153, 0.55);
+    background: rgba(4, 28, 24, 0.9);
+    color: #d1fae5;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    transition: transform 0.1s, background 0.15s;
+  }
+
+  .util-btn:active {
+    transform: scale(0.9);
+    background: rgba(16, 185, 129, 0.45);
+  }
+
+  #fs-toast {
+    position: absolute;
+    top: 46px;
+    right: 8px;
+    z-index: 45;
+    background: rgba(4, 28, 24, 0.94);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    color: #a7f3d0;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  #fs-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* =========================================================
+     LAYER 10: GAMEPLAY HUD & TOUCH CONTROLS (ONLY WHEN PLAYING)
+     ========================================================= */
+  #hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 8px 82px 6px 10px; /* Leave room for top-right Mute & Fullscreen */
+    background: linear-gradient(180deg, rgba(3, 20, 18, 0.92) 0%, rgba(3, 20, 18, 0.65) 82%, transparent 100%);
+    pointer-events: none;
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  #hud.visible {
+    display: flex;
+  }
+
+  .hud-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  .hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(6, 36, 30, 0.85);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #a7f3d0;
+    white-space: nowrap;
+  }
+
+  .hud-hearts {
+    display: flex;
+    gap: 1px;
+    font-size: 12px;
+    filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.55));
+  }
+
+  .heart-lost {
+    opacity: 0.22;
+    filter: grayscale(1);
+  }
+
+  .hud-score {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #fde047;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .hud-btn {
+    pointer-events: auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(52, 211, 153, 0.5);
+    background: rgba(6, 36, 30, 0.88);
+    color: #d1fae5;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .hud-btn:active {
+    transform: scale(0.9);
+    background: rgba(16, 185, 129, 0.4);
+  }
+
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(4, 24, 22, 0.8);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    border-radius: 999px;
+    padding: 3px 8px;
+    margin-right: -72px; /* Extend progress bar across full width cleanly */
+  }
+
+  .progress-track {
+    position: relative;
+    flex: 1;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #10b981, #34d399, #facc15);
+    border-radius: 999px;
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+    transition: width 0.08s linear;
+  }
+
+  .progress-icon {
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  /* Adaptive Touch Controls */
+  #touch-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    padding: 10px 14px 18px;
+    display: none;
+    align-items: flex-end;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  #touch-controls.visible {
+    display: flex;
+  }
+
+  .ctrl-group {
+    display: flex;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 54px);
+    grid-template-rows: repeat(2, 54px);
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .vert-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .t-btn {
+    pointer-events: auto;
+    width: 58px;
+    height: 58px;
+    border-radius: 16px;
+    border: 1.5px solid rgba(52, 211, 153, 0.5);
+    background: rgba(4, 28, 24, 0.62);
+    color: #d1fae5;
+    font-size: 22px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    touch-action: none;
+    cursor: pointer;
+    transition: transform 0.06s, background 0.08s;
+  }
+
+  .dpad-grid .t-btn {
+    width: 54px;
+    height: 54px;
+    font-size: 20px;
+  }
+
+  .t-btn.pressed {
+    transform: scale(0.92);
+    background: rgba(16, 185, 129, 0.6);
+    border-color: #6ee7b7;
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.8);
+    color: #ffffff;
+  }
+
+  .t-btn.jump-btn {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(249, 115, 22, 0.78), rgba(194, 65, 12, 0.72));
+    border: 2px solid rgba(253, 186, 116, 0.88);
+    color: #fff7ed;
+    font-size: 13px;
+    letter-spacing: 0.8px;
+    flex-direction: column;
+    gap: 1px;
+    box-shadow: 0 6px 20px rgba(249, 115, 22, 0.45);
+  }
+
+  .t-btn.jump-btn.pressed {
+    background: radial-gradient(circle at 35% 30%, rgba(251, 146, 60, 0.96), rgba(234, 88, 12, 0.92));
+    box-shadow: 0 0 24px rgba(251, 146, 60, 0.9);
+  }
+
+  /* =========================================================
+     LAYER 20: MODAL / SCREEN OVERLAYS (STRICT .active CONTROL)
+     ========================================================= */
+  .screen {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 18px;
+    text-align: center;
+    background: linear-gradient(180deg, rgba(3, 16, 18, 0.72) 0%, rgba(2, 12, 14, 0.88) 100%);
+  }
+
+  .screen.active {
+    display: flex;
+  }
+
+  #screen-cutscene {
+    justify-content: flex-end;
+    padding: 14px;
+    background: transparent;
+  }
+
+  #screen-victory {
+    justify-content: flex-end;
+    padding-bottom: 24px;
+    background: linear-gradient(180deg, transparent 0%, rgba(10, 20, 12, 0.12) 50%, rgba(8, 22, 14, 0.92) 76%, rgba(4, 14, 10, 0.97) 100%);
+  }
+
+  .badge-credit {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(249, 115, 22, 0.28), rgba(250, 204, 21, 0.28));
+    border: 1px solid rgba(251, 146, 60, 0.7);
+    color: #fde68a;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    box-shadow: 0 0 16px rgba(249, 115, 22, 0.28);
+    margin-bottom: 10px;
+  }
+
+  .game-title {
+    font-size: 27px;
+    line-height: 1.12;
+    font-weight: 900;
+    letter-spacing: -0.4px;
+    background: linear-gradient(180deg, #ffffff 0%, #a7f3d0 55%, #34d399 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.75));
+    margin-bottom: 8px;
+  }
+
+  .game-subtitle {
+    font-size: 13px;
+    color: #99f6e4;
+    opacity: 0.92;
+    margin-bottom: 16px;
+    max-width: 310px;
+    line-height: 1.42;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+    color: #ffffff;
+    border: 2px solid #86efac;
+    border-radius: 14px;
+    padding: 13px 28px;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(34, 197, 94, 0.42), inset 0 2px 2px rgba(255,255,255,0.35);
+    transition: transform 0.1s, filter 0.15s;
+    width: 100%;
+    max-width: 245px;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.95);
+    filter: brightness(1.1);
+  }
+
+  .btn-secondary {
+    background: rgba(15, 45, 40, 0.88);
+    color: #a7f3d0;
+    border: 1px solid rgba(52, 211, 153, 0.5);
+    border-radius: 12px;
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+    width: 100%;
+    max-width: 245px;
+  }
+
+  .btn-secondary:active {
+    transform: scale(0.96);
+  }
+
+  .level-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    width: 100%;
+    max-width: 315px;
+    margin-top: 14px;
+  }
+
+  .lvl-chip {
+    background: rgba(6, 36, 30, 0.88);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    border-radius: 10px;
+    padding: 7px 2px;
+    color: #d1fae5;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .lvl-chip.locked {
+    opacity: 0.35;
+    cursor: not-allowed;
+    border-color: rgba(255,255,255,0.18);
+  }
+
+  .lvl-chip:not(.locked):active {
+    transform: scale(0.93);
+    background: rgba(16, 185, 129, 0.38);
+  }
+
+  .card-panel {
+    background: rgba(4, 24, 22, 0.92);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    border-radius: 18px;
+    padding: 18px;
+    width: 100%;
+    max-width: 320px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.68);
+  }
+
+  /* Cutscene Dialogue Banner */
+  .cutscene-skip-top {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    background: rgba(4, 24, 22, 0.88);
+    border: 1px solid rgba(52, 211, 153, 0.5);
+    color: #a7f3d0;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+  }
+
+  .dialogue-box {
+    width: 100%;
+    text-align: left;
+    background: linear-gradient(180deg, rgba(4, 26, 24, 0.95) 0%, rgba(2, 15, 15, 0.98) 100%);
+    border: 1.5px solid rgba(52, 211, 153, 0.6);
+    border-radius: 16px;
+    padding: 14px 14px 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 20px rgba(16, 185, 129, 0.16);
+  }
+
+  .speaker-tag {
+    display: inline-block;
+    background: #10b981;
+    color: #022c22;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 2px 9px;
+    border-radius: 6px;
+    margin-bottom: 7px;
+  }
+
+  .dialogue-text {
+    font-size: 14px;
+    line-height: 1.45;
+    color: #ecfdf5;
+    min-height: 60px;
+    font-weight: 500;
+  }
+
+  .dialogue-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+  }
+
+  .dialogue-hint {
+    font-size: 11px;
+    color: #6ee7b7;
+    opacity: 0.78;
+  }
+
+  .btn-next {
+    background: linear-gradient(180deg, #34d399, #059669);
+    color: #022c22;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 18px;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+  }
+</style>
+</head>
+<body>
+
+<div id="game-shell">
+  <!-- LAYER 1: CANVAS -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- LAYER 40: TOP-RIGHT UTILITY BAR (MUTE + FULLSCREEN) -->
+  <div id="top-utility-bar">
+    <button type="button" class="util-btn" id="btn-mute" aria-label="Toggle Sound" title="Mute / Unmute (M)">🔊</button>
+    <button type="button" class="util-btn" id="btn-fullscreen" aria-label="Toggle Fullscreen" title="Fullscreen (F)">
+      <svg id="fs-icon-expand" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+      <svg id="fs-icon-collapse" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+        <polyline points="4 14 10 14 10 20"></polyline>
+        <polyline points="20 10 14 10 14 4"></polyline>
+        <line x1="14" y1="10" x2="21" y2="3"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+    </button>
+  </div>
+  <div id="fs-toast" role="status" aria-live="polite"></div>
+
+  <!-- LAYER 10: GAMEPLAY HUD -->
+  <div id="hud">
+    <div class="hud-row">
+      <div class="hud-pill" id="hud-level-pill">L1 • DRONE</div>
+      <div class="hud-hearts" id="hud-hearts">❤️❤️❤️❤️❤️</div>
+      <div class="hud-score" id="hud-score">0</div>
+      <button type="button" class="hud-btn" id="btn-pause" aria-label="Pause" title="Pause (P)">⏸</button>
+    </div>
+    <div class="progress-wrap">
+      <span class="progress-icon" id="prog-start-icon">🪖</span>
+      <div class="progress-track">
+        <div class="progress-fill" id="hud-progress-fill"></div>
+      </div>
+      <span class="progress-icon" id="prog-end-icon">🎯</span>
+    </div>
+  </div>
+
+  <!-- LAYER 10: ADAPTIVE TOUCH CONTROLS -->
+  <div id="touch-controls"></div>
+
+  <!-- LAYER 20: START SCREEN -->
+  <div id="screen-start" class="screen active">
+    <div class="badge-credit">Story by Dhiyanith</div>
+    <h1 class="game-title">Kimi's Mission<br>to Save the Woods</h1>
+    <p class="game-subtitle">
+      Night-vision tactical action! Scout by drone, tear through muddy trails on Kimi's Quad Bike, swim flooded rivers, and catch the Forest Thief!
+    </p>
+    <button type="button" class="btn-primary" id="btn-play">▶ PLAY MISSION</button>
+    <div class="level-grid" id="level-select-grid"></div>
+    <p style="font-size:11px; color:#6ee7b7; opacity:0.75; margin-top:14px;">
+      Desktop: Arrows / WASD + Space &nbsp;•&nbsp; F: Fullscreen &nbsp;•&nbsp; M: Mute
+    </p>
+  </div>
+
+  <!-- LAYER 20: CUTSCENE SCREEN -->
+  <div id="screen-cutscene" class="screen">
+    <button type="button" class="cutscene-skip-top" id="btn-cutscene-skip">SKIP ⏭</button>
+    <div class="dialogue-box">
+      <div class="speaker-tag" id="speaker-tag">KIMI</div>
+      <div class="dialogue-text" id="dialogue-text"></div>
+      <div class="dialogue-footer">
+        <span class="dialogue-hint">Tap NEXT or press Space</span>
+        <button type="button" class="btn-next" id="btn-cutscene-next">NEXT ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAYER 20: LEVEL CLEAR SCREEN -->
+  <div id="screen-levelclear" class="screen">
+    <div class="card-panel">
+      <div style="font-size:40px; margin-bottom:6px;">🌟</div>
+      <h2 class="game-title" id="lc-title" style="font-size:24px; margin-bottom:6px;">LEVEL COMPLETE!</h2>
+      <p class="game-subtitle" id="lc-sub" style="margin-bottom:12px;">Great work, Officer Kimi!</p>
+      <div class="hud-pill" style="font-size:13px; padding:5px 14px; margin-bottom:14px;">
+        SCORE: <span id="lc-score" style="color:#fde047; margin-left:4px;">0</span>
+      </div>
+      <button type="button" class="btn-primary" id="btn-next-level">CONTINUE ▶</button>
+    </div>
+  </div>
+
+  <!-- LAYER 20: PAUSE SCREEN -->
+  <div id="screen-pause" class="screen">
+    <div class="card-panel">
+      <h2 class="game-title" style="font-size:24px; margin-bottom:12px;">MISSION PAUSED</h2>
+      <button type="button" class="btn-primary" id="btn-resume">▶ RESUME</button>
+      <button type="button" class="btn-secondary" id="btn-restart-level">↻ RETRY LEVEL</button>
+      <button type="button" class="btn-secondary" id="btn-pause-menu">🏠 MAIN MENU</button>
+    </div>
+  </div>
+
+  <!-- LAYER 20: GAME OVER / RETRY SCREEN -->
+  <div id="screen-gameover" class="screen">
+    <div class="card-panel">
+      <div style="font-size:38px; margin-bottom:6px;">🌧️</div>
+      <h2 class="game-title" style="font-size:24px; margin-bottom:6px;">TRY AGAIN, KIMI!</h2>
+      <p class="game-subtitle" style="margin-bottom:14px;">The rainforest is counting on you. Your unlocked progress is safe!</p>
+      <button type="button" class="btn-primary" id="btn-retry-level">↻ RETRY LEVEL</button>
+      <button type="button" class="btn-secondary" id="btn-gameover-menu">🏠 MAIN MENU</button>
+    </div>
+  </div>
+
+  <!-- LAYER 20: VICTORY SCREEN -->
+  <div id="screen-victory" class="screen">
+    <div class="badge-credit">Story by Dhiyanith</div>
+    <h2 class="game-title" style="font-size:25px; margin-bottom:4px;">THE WOODS ARE SAFE!</h2>
+    <p class="game-subtitle" style="margin-bottom:10px;">
+      Kimi arrested the Forest Thief! The elephants and villagers celebrate a bright new sunrise.
+    </p>
+    <div class="hud-pill" style="font-size:14px; padding:6px 16px; margin-bottom:12px;">
+      FINAL SCORE: <span id="victory-score" style="color:#fde047; margin-left:4px;">0</span>
+    </div>
+    <button type="button" class="btn-primary" id="btn-play-again">▶ PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   KIMI'S MISSION TO SAVE THE WOODS
+   Self-Contained 9:16 HTML5 Canvas Game — Zero External Dependencies
+   ============================================================================ */
+(() => {
+  'use strict';
+
+  const W = 450;
+  const H = 800;
+
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // Crisp HiDPI Canvas Scaling
+  function resizeCanvas() {
+    try {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } catch (e) {}
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  /* ==========================================================================
+     1. SAFE PROCEDURAL WEB AUDIO API ENGINE
+     ========================================================================== */
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.rainGain = null;
+      this.humOsc = null;
+      this.humGain = null;
+    }
+
+    init() {
+      try {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this._setupRain();
+      } catch (e) {}
+    }
+
+    _setupRain() {
+      try {
+        if (!this.ctx) return;
+        const size = this.ctx.sampleRate * 2;
+        const buf = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * 0.45;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 1100;
+        filter.Q.value = 0.7;
+
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0;
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start();
+        this.rainGain = gain;
+      } catch (e) {}
+    }
+
+    setRain(active) {
+      try {
+        if (!this.ctx || !this.rainGain) return;
+        const target = (active && !this.muted) ? 0.05 : 0;
+        this.rainGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
+      } catch (e) {}
+    }
+
+    setEngineHum(mode) {
+      try {
+        if (!this.ctx) return;
+        if (!mode || this.muted) {
+          if (this.humGain) this.humGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+          return;
+        }
+        if (!this.humOsc) {
+          this.humOsc = this.ctx.createOscillator();
+          this.humGain = this.ctx.createGain();
+          const flt = this.ctx.createBiquadFilter();
+          flt.type = 'lowpass';
+          flt.frequency.value = 260;
+          this.humOsc.connect(flt);
+          flt.connect(this.humGain);
+          this.humGain.connect(this.ctx.destination);
+          this.humOsc.start();
+        }
+        const now = this.ctx.currentTime;
+        if (mode === 'drone') {
+          this.humOsc.type = 'triangle';
+          this.humOsc.frequency.setTargetAtTime(165, now, 0.1);
+          this.humGain.gain.setTargetAtTime(0.032, now, 0.1);
+        } else if (mode === 'atv') {
+          this.humOsc.type = 'sawtooth';
+          this.humOsc.frequency.setTargetAtTime(66, now, 0.1);
+          this.humGain.gain.setTargetAtTime(0.04, now, 0.1);
+        } else {
+          this.humGain.gain.setTargetAtTime(0, now, 0.1);
+        }
+      } catch (e) {}
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      if (this.muted) {
+        this.setRain(false);
+        this.setEngineHum(null);
+      }
+      return this.muted;
+    }
+
+    playTone(f1, f2, dur, type = 'sine', vol = 0.12) {
+      try {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, now);
+        if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    }
+
+    playNoise(dur = 0.18, freq = 800, vol = 0.14) {
+      try {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(freq, now);
+        flt.frequency.exponentialRampToValueAtTime(freq * 0.4, now + dur);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(flt);
+        flt.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    sfxRadar() { this.playTone(980, 1280, 0.14, 'sine', 0.12); }
+    sfxJump(dbl = false) { this.playTone(dbl ? 360 : 220, dbl ? 760 : 520, 0.16, 'triangle', 0.14); }
+    sfxSplash() { this.playNoise(0.22, 1100, 0.15); }
+    sfxMud() { this.playNoise(0.16, 420, 0.14); }
+    sfxScanLock() {
+      this.playTone(523, 523, 0.1, 'triangle', 0.14);
+      setTimeout(() => this.playTone(659, 659, 0.1, 'triangle', 0.14), 90);
+      setTimeout(() => this.playTone(1046, 1046, 0.22, 'triangle', 0.16), 180);
+    }
+    sfxHit() {
+      this.playTone(160, 55, 0.22, 'sawtooth', 0.15);
+      this.playNoise(0.15, 300, 0.12);
+    }
+    sfxRamp() { this.playTone(260, 820, 0.26, 'sawtooth', 0.1); }
+    sfxVictory() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const times = [0, 110, 220, 340, 480, 600];
+      notes.forEach((n, i) => setTimeout(() => this.playTone(n, n * 1.01, i === 5 ? 0.5 : 0.16, 'triangle', 0.15), times[i]));
+    }
+  }
+
+  const audio = new AudioEngine();
+
+  /* ==========================================================================
+     2. DOM REFERENCES & SCREEN MANAGER (STRICT SINGLE .active SCREEN)
+     ========================================================================== */
+  const gameShellEl = document.getElementById('game-shell');
+  const hudEl = document.getElementById('hud');
+  const hudLevelPill = document.getElementById('hud-level-pill');
+  const hudHearts = document.getElementById('hud-hearts');
+  const hudScore = document.getElementById('hud-score');
+  const hudProgressFill = document.getElementById('hud-progress-fill');
+  const progStartIcon = document.getElementById('prog-start-icon');
+  const progEndIcon = document.getElementById('prog-end-icon');
+  const touchControlsEl = document.getElementById('touch-controls');
+
+  const screens = {
+    START: document.getElementById('screen-start'),
+    CUTSCENE: document.getElementById('screen-cutscene'),
+    LEVELCLEAR: document.getElementById('screen-levelclear'),
+    PAUSED: document.getElementById('screen-pause'),
+    GAMEOVER: document.getElementById('screen-gameover'),
+    VICTORY: document.getElementById('screen-victory')
+  };
+
+  const speakerTagEl = document.getElementById('speaker-tag');
+  const dialogueTextEl = document.getElementById('dialogue-text');
+  const levelSelectGrid = document.getElementById('level-select-grid');
+  const lcTitleEl = document.getElementById('lc-title');
+  const lcSubEl = document.getElementById('lc-sub');
+  const lcScoreEl = document.getElementById('lc-score');
+  const victoryScoreEl = document.getElementById('victory-score');
+
+  let gameState = 'START'; // START | CUTSCENE | PLAYING | LEVELCLEAR | PAUSED | GAMEOVER | VICTORY
+  let currentLevel = 1;
+  let unlockedLevel = 1;
+  let score = 0;
+  let hearts = 5;
+  let globalTime = 0;
+
+  function showScreen(name) {
+    Object.keys(screens).forEach(k => {
+      if (screens[k]) screens[k].classList.remove('active');
+    });
+    if (name && screens[name]) {
+      screens[name].classList.add('active');
+    }
+    const isPlaying = (name === null && gameState === 'PLAYING');
+    hudEl.classList.toggle('visible', isPlaying);
+    touchControlsEl.classList.toggle('visible', isPlaying);
+  }
+
+  /* ==========================================================================
+     3. FULLSCREEN API + GRACEFUL CINEMA MODE FALLBACK
+     ========================================================================== */
+  const btnFullscreen = document.getElementById('btn-fullscreen');
+  const fsIconExpand = document.getElementById('fs-icon-expand');
+  const fsIconCollapse = document.getElementById('fs-icon-collapse');
+  const fsToastEl = document.getElementById('fs-toast');
+  let toastTimer = null;
+
+  function showToast(msg) {
+    fsToastEl.textContent = msg;
+    fsToastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => fsToastEl.classList.remove('show'), 2000);
+  }
+
+  function isNativeFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+  }
+
+  function updateFullscreenUI() {
+    const active = isNativeFullscreen() || gameShellEl.classList.contains('expanded-mode');
+    fsIconExpand.style.display = active ? 'none' : 'block';
+    fsIconCollapse.style.display = active ? 'block' : 'none';
+    btnFullscreen.setAttribute('aria-label', active ? 'Exit Fullscreen' : 'Enter Fullscreen');
+    resizeCanvas();
+  }
+
+  function toggleExpandedFallback() {
+    const expanded = gameShellEl.classList.toggle('expanded-mode');
+    updateFullscreenUI();
+    showToast(expanded ? 'Cinema Mode On' : 'Cinema Mode Off');
+  }
+
+  function toggleFullscreen() {
+    try {
+      if (isNativeFullscreen()) {
+        const exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+        if (exitFn) Promise.resolve(exitFn.call(document)).catch(() => toggleExpandedFallback());
+        else toggleExpandedFallback();
+        return;
+      }
+      if (gameShellEl.classList.contains('expanded-mode')) {
+        toggleExpandedFallback();
+        return;
+      }
+      const reqFn = gameShellEl.requestFullscreen || gameShellEl.webkitRequestFullscreen || gameShellEl.msRequestFullscreen;
+      if (reqFn) {
+        const res = reqFn.call(gameShellEl);
+        if (res && typeof res.catch === 'function') res.catch(() => toggleExpandedFallback());
+      } else {
+        toggleExpandedFallback();
+      }
+    } catch (e) {
+      toggleExpandedFallback();
+    }
+  }
+
+  document.addEventListener('fullscreenchange', updateFullscreenUI);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+  document.addEventListener('msfullscreenchange', updateFullscreenUI);
+
+  /* ==========================================================================
+     4. INPUT MANAGER (KEYBOARD + ADAPTIVE MULTI-TOUCH)
+     ========================================================================== */
+  const keys = { left: false, right: false, up: false, down: false, jump: false };
+  let jumpBufferTimer = 0;
+
+  function triggerJumpInput() {
+    keys.jump = true;
+    jumpBufferTimer = 0.16;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    audio.init();
+    if (e.code === 'KeyF') {
+      e.preventDefault();
+      toggleFullscreen();
+      return;
+    }
+    if (e.code === 'KeyM') {
+      e.preventDefault();
+      const m = audio.toggleMute();
+      document.getElementById('btn-mute').textContent = m ? '🔇' : '🔊';
+      return;
+    }
+    if (gameState === 'START' && (e.code === 'Space' || e.code === 'Enter')) {
+      e.preventDefault();
+      startNewGame();
+      return;
+    }
+    if (gameState === 'CUTSCENE' && (e.code === 'Space' || e.code === 'Enter')) {
+      e.preventDefault();
+      advanceCutscene();
+      return;
+    }
+    if (gameState === 'LEVELCLEAR' && (e.code === 'Space' || e.code === 'Enter')) {
+      e.preventDefault();
+      proceedAfterLevelClear();
+      return;
+    }
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      keys.up = true;
+      if (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 4 || currentLevel === 5)) {
+        triggerJumpInput();
+      }
+    }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+    if (e.code === 'Space' && gameState === 'PLAYING') {
+      e.preventDefault();
+      triggerJumpInput();
+    }
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (gameState === 'PLAYING') pauseGame();
+      else if (gameState === 'PAUSED') resumeGame();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+    if (e.code === 'Space') keys.jump = false;
+  });
+
+  function bindTouchButton(btn, keyName, isJump = false) {
+    const activePointers = new Set();
+    const down = (e) => {
+      if (gameState !== 'PLAYING') return;
+      e.preventDefault();
+      audio.init();
+      activePointers.add(e.pointerId);
+      btn.classList.add('pressed');
+      if (isJump) triggerJumpInput();
+      else keys[keyName] = true;
+    };
+    const up = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        btn.classList.remove('pressed');
+        if (isJump) keys.jump = false;
+        else keys[keyName] = false;
+      }
+    };
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('pointerleave', up);
+  }
+
+  function buildTouchControlsForLevel(lvl) {
+    touchControlsEl.innerHTML = '';
+    keys.left = keys.right = keys.up = keys.down = keys.jump = false;
+
+    if (lvl === 1) {
+      const pad = document.createElement('div');
+      pad.className = 'dpad-grid';
+      pad.style.margin = '0 auto';
+      pad.innerHTML = `
+        <div></div>
+        <button type="button" class="t-btn" data-k="up">▲</button>
+        <div></div>
+        <button type="button" class="t-btn" data-k="left">◀</button>
+        <button type="button" class="t-btn" data-k="down">▼</button>
+        <button type="button" class="t-btn" data-k="right">▶</button>
+      `;
+      touchControlsEl.appendChild(pad);
+      pad.querySelectorAll('.t-btn').forEach(b => bindTouchButton(b, b.dataset.k, false));
+    } else if (lvl === 3) {
+      const lr = document.createElement('div');
+      lr.className = 'ctrl-group';
+      lr.innerHTML = `<button type="button" class="t-btn" data-k="left">◀</button><button type="button" class="t-btn" data-k="right">▶</button>`;
+      const ud = document.createElement('div');
+      ud.className = 'vert-stack';
+      ud.innerHTML = `<button type="button" class="t-btn" data-k="up">▲</button><button type="button" class="t-btn" data-k="down">▼</button>`;
+      touchControlsEl.appendChild(lr);
+      touchControlsEl.appendChild(ud);
+      touchControlsEl.querySelectorAll('.t-btn').forEach(b => bindTouchButton(b, b.dataset.k, false));
+    } else {
+      const lr = document.createElement('div');
+      lr.className = 'ctrl-group';
+      lr.innerHTML = `<button type="button" class="t-btn" data-k="left">◀</button><button type="button" class="t-btn" data-k="right">▶</button>`;
+      const jmpWrap = document.createElement('div');
+      jmpWrap.className = 'ctrl-group';
+      jmpWrap.innerHTML = `<button type="button" class="t-btn jump-btn" data-k="jump"><span style="font-size:20px;line-height:1;">▲</span><span>JUMP</span></button>`;
+      touchControlsEl.appendChild(lr);
+      touchControlsEl.appendChild(jmpWrap);
+      lr.querySelectorAll('.t-btn').forEach(b => bindTouchButton(b, b.dataset.k, false));
+      bindTouchButton(jmpWrap.querySelector('.jump-btn'), 'jump', true);
+    }
+  }
+
+  /* ==========================================================================
+     5. AMBIENT RAIN, FIREFLIES, PARTICLES & CONFETTI
+     ========================================================================== */
+  const rainDrops = Array.from({ length: 65 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    len: 10 + Math.random() * 14,
+    speed: 420 + Math.random() * 240
+  }));
+
+  const fireflies = Array.from({ length: 22 }, () => ({
+    x: Math.random() * W,
+    y: 120 + Math.random() * (H - 260),
+    r: 1.5 + Math.random() * 2,
+    phase: Math.random() * Math.PI * 2,
+    vx: (Math.random() - 0.5) * 22
+  }));
+
+  let particles = [];
+  let confetti = [];
+  let screenShake = 0;
+
+  function spawnParticles(x, y, count, color, speedMin, speedMax, sizeMin, sizeMax, gravity = 320, life = 0.55) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * Math.random();
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 60,
+        vy: Math.sin(ang) * spd - Math.random() * 60,
+        size: sizeMin + Math.random() * (sizeMax - sizeMin),
+        color,
+        gravity,
+        life,
+        maxLife: life
+      });
+    }
+  }
+
+  function spawnMudSplash(x, y, big = false) {
+    spawnParticles(x, y, big ? 16 : 7, '#5c3a21', 60, big ? 220 : 140, 2.5, big ? 6 : 4.5, 480, 0.5);
+    spawnParticles(x, y, big ? 10 : 4, '#38bdf8', 70, big ? 200 : 130, 2, 4, 420, 0.45);
+  }
+
+  function spawnWaterSplash(x, y, count = 10) {
+    spawnParticles(x, y, count, '#7dd3fc', 50, 180, 2, 5, 360, 0.5);
+    spawnParticles(x, y, Math.floor(count / 2), '#e0f2fe', 40, 130, 1.5, 3.5, 280, 0.4);
+  }
+
+  function spawnBubbles(x, y, count = 3) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 10,
+        vx: -30 + (Math.random() - 0.5) * 25,
+        vy: -40 - Math.random() * 55,
+        size: 2 + Math.random() * 3.5,
+        color: 'rgba(186, 230, 253, 0.8)',
+        gravity: -25,
+        life: 0.7,
+        maxLife: 0.7
+      });
+    }
+  }
+
+  function initConfetti() {
+    const colors = ['#facc15', '#34d399', '#fb923c', '#38bdf8', '#f472b6', '#ffffff'];
+    confetti = Array.from({ length: 70 }, () => ({
+      x: Math.random() * W,
+      y: -Math.random() * H,
+      w: 5 + Math.random() * 5,
+      h: 8 + Math.random() * 6,
+      vy: 70 + Math.random() * 110,
+      vx: (Math.random() - 0.5) * 50,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 6,
+      color: colors[Math.floor(Math.random() * colors.length)]
+    }));
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ==========================================================================
+     6. STORYLINE CUTSCENES (ILLUSTRATED CANVAS + SKIPPABLE DIALOGUE)
+     ========================================================================== */
+  const CUTSCENES = {
+    intro: [
+      {
+        scene: 'tent',
+        speaker: 'NARRATOR',
+        text: 'Deep inside a rainy dark rainforest, Officer Kimi monitors his glowing green tactical radar inside camp...'
+      },
+      {
+        scene: 'tent_alert',
+        speaker: 'KIMI',
+        text: 'Whoa! Radar alert! Suspicious movement deep in the emerald woods. Something is wrong out there!'
+      },
+      {
+        scene: 'drone_launch',
+        speaker: 'KIMI',
+        text: 'Night-vision goggles ON! Launching Tactical Scouting Drone to scan the forest canopy from above!'
+      }
+    ],
+    afterL2: [
+      {
+        scene: 'elephant_note',
+        speaker: 'KIMI',
+        text: 'Oh no! A poor elephant has fallen on the muddy trail... and there is a note right beside it!'
+      },
+      {
+        scene: 'elephant_note',
+        speaker: 'MYSTERIOUS NOTE',
+        text: '"THE FOREST IS MINE!" — Signed, The Forest Thief.'
+      },
+      {
+        scene: 'villagers',
+        speaker: 'VILLAGER',
+        text: 'Officer Kimi! A notorious Forest Thief is harming the elephants and looting our woods. Please catch him!'
+      },
+      {
+        scene: 'villagers',
+        speaker: 'KIMI',
+        text: 'Don\'t worry! I\'ll cross the flooded river and stop him. Nobody harms the rainforest on my watch!'
+      }
+    ],
+    beforeL4: [
+      {
+        scene: 'pursuit_run',
+        speaker: 'KIMI',
+        text: 'Made it across the rushing river! The Thief is heading up the muddy jungle cliffs—time to sprint on foot!'
+      }
+    ],
+    beforeL5: [
+      {
+        scene: 'pursuit_boss',
+        speaker: 'KIMI',
+        text: 'There he is! Hopping back on my Black & Orange Quad Bike. Full speed ahead—let\'s arrest the Forest Thief!'
+      }
+    ]
+  };
+
+  let activeCutsceneKey = null;
+  let cutsceneIndex = 0;
+  let cutsceneNextLevel = 1;
+
+  function startCutscene(key, nextLvl) {
+    activeCutsceneKey = key;
+    cutsceneIndex = 0;
+    cutsceneNextLevel = nextLvl;
+    gameState = 'CUTSCENE';
+    audio.setRain(true);
+    audio.setEngineHum(null);
+    showScreen('CUTSCENE');
+    renderCutsceneText();
+    if (key === 'intro') audio.sfxRadar();
+  }
+
+  function renderCutsceneText() {
+    const list = CUTSCENES[activeCutsceneKey];
+    if (!list || !list[cutsceneIndex]) return;
+    const item = list[cutsceneIndex];
+    speakerTagEl.textContent = item.speaker;
+    dialogueTextEl.textContent = item.text;
+    if (item.scene === 'tent_alert') audio.sfxRadar();
+  }
+
+  function advanceCutscene() {
+    const list = CUTSCENES[activeCutsceneKey];
+    if (!list) return;
+    cutsceneIndex++;
+    if (cutsceneIndex >= list.length) {
+      startLevel(cutsceneNextLevel);
+    } else {
+      renderCutsceneText();
+    }
+  }
+
+  /* ==========================================================================
+     7. LEVEL DEFINITIONS & GAMEPLAY STATE
+     ========================================================================== */
+  const LEVEL_META = [
+    { id: 1, name: 'DRONE', icon: '🛸', startIcon: '🛸', endIcon: '📡', title: 'Night Drone Recon' },
+    { id: 2, name: 'ATV',   icon: '🏍️', startIcon: '🏍️', endIcon: '🐘', title: 'Muddy Rainforest Trail' },
+    { id: 3, name: 'SWIM',  icon: '🏊', startIcon: '🏊', endIcon: '🏝️', title: 'Flooded River Crossing' },
+    { id: 4, name: 'RUN',   icon: '🏃', startIcon: '🏃', endIcon: '🏕️', title: 'Rainforest Sprint' },
+    { id: 5, name: 'BOSS',  icon: '🚨', startIcon: '🏍️', endIcon: '🦹', title: 'Final Chase: Catch the Thief!' }
+  ];
+
+  let levelProgress = 0; // 0 to 1
+  let scrollX = 0;
+  let levelTime = 0;
+  let invulnTimer = 0;
+  let spawnTimer = 0;
+  let obstacles = [];
+  let scanBlips = [];
+  let scannedCount = 0;
+  let thief = { x: 350, y: 540, throwTimer: 1.5 };
+
+  // Player state (adapts per level)
+  const player = {
+    x: 110,
+    y: 400,
+    vx: 0,
+    vy: 0,
+    w: 54,
+    h: 44,
+    onGround: false,
+    coyoteTimer: 0,
+    jumpsLeft: 2,
+    wheelAngle: 0,
+    bounce: 0
+  };
+
+  const GROUND_Y = 590;
+
+  function updateHUD() {
+    const meta = LEVEL_META[currentLevel - 1];
+    hudLevelPill.textContent = `L${currentLevel} • ${meta.name}`;
+    progStartIcon.textContent = meta.startIcon;
+    progEndIcon.textContent = meta.endIcon;
+    hudScore.textContent = Math.floor(score);
+    hudProgressFill.style.width = `${Math.min(100, Math.max(0, levelProgress * 100))}%`;
+
+    let hHtml = '';
+    for (let i = 0; i < 5; i++) {
+      hHtml += i < hearts ? '<span>❤️</span>' : '<span class="heart-lost">❤️</span>';
+    }
+    hudHearts.innerHTML = hHtml;
+  }
+
+  function startLevel(lvl) {
+    currentLevel = lvl;
+    if (lvl > unlockedLevel) unlockedLevel = lvl;
+    gameState = 'PLAYING';
+    hearts = 5;
+    levelProgress = 0;
+    levelTime = 0;
+    invulnTimer = 0;
+    spawnTimer = 0.8;
+    obstacles = [];
+    particles = [];
+    scanBlips = [];
+    scannedCount = 0;
+
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = false;
+    player.coyoteTimer = 0;
+    player.jumpsLeft = 2;
+
+    if (lvl === 1) {
+      player.x = W / 2;
+      player.y = 260;
+      player.w = 48;
+      player.h = 26;
+      // 3 glowing radar blips to scan
+      scanBlips = [
+        { x: 110, y: 460, progress: 0, done: false },
+        { x: 340, y: 370, progress: 0, done: false },
+        { x: 225, y: 520, progress: 0, done: false }
+      ];
+      audio.setEngineHum('drone');
+    } else if (lvl === 2 || lvl === 5) {
+      player.x = 115;
+      player.y = GROUND_Y;
+      player.w = 70;
+      player.h = 44;
+      player.onGround = true;
+      thief = { x: 365, y: GROUND_Y, throwTimer: 1.6 };
+      audio.setEngineHum('atv');
+    } else if (lvl === 3) {
+      player.x = 120;
+      player.y = 400;
+      player.w = 54;
+      player.h = 26;
+      audio.setEngineHum(null);
+    } else if (lvl === 4) {
+      player.x = 115;
+      player.y = GROUND_Y;
+      player.w = 36;
+      player.h = 56;
+      player.onGround = true;
+      audio.setEngineHum(null);
+    }
+
+    audio.setRain(true);
+    buildTouchControlsForLevel(lvl);
+    showScreen(null);
+    updateHUD();
+  }
+
+  function damagePlayer() {
+    if (invulnTimer > 0) return;
+    hearts--;
+    invulnTimer = 1.4;
+    screenShake = 0.25;
+    audio.sfxHit();
+    spawnParticles(player.x, player.y - 15, 12, '#f97316', 70, 190, 2.5, 5, 300, 0.45);
+    updateHUD();
+    if (hearts <= 0) {
+      gameState = 'GAMEOVER';
+      audio.setEngineHum(null);
+      showScreen('GAMEOVER');
+    }
+  }
+
+  function completeLevel() {
+    audio.setEngineHum(null);
+    score += 500 + hearts * 100;
+    if (currentLevel < 5 && currentLevel + 1 > unlockedLevel) {
+      unlockedLevel = currentLevel + 1;
+    }
+
+    if (currentLevel === 5) {
+      gameState = 'VICTORY';
+      audio.setRain(false);
+      audio.sfxVictory();
+      initConfetti();
+      victoryScoreEl.textContent = Math.floor(score);
+      showScreen('VICTORY');
+      return;
+    }
+
+    audio.sfxScanLock();
+    gameState = 'LEVELCLEAR';
+    const meta = LEVEL_META[currentLevel - 1];
+    lcTitleEl.textContent = `${meta.title.toUpperCase()} CLEAR!`;
+    lcSubEl.textContent = currentLevel === 2
+      ? 'Kimi spotted something ahead on the muddy trail...'
+      : 'Awesome job, Officer Kimi! Onward to the next mission!';
+    lcScoreEl.textContent = Math.floor(score);
+    showScreen('LEVELCLEAR');
+  }
+
+  function proceedAfterLevelClear() {
+    if (currentLevel === 1) startLevel(2);
+    else if (currentLevel === 2) startCutscene('afterL2', 3);
+    else if (currentLevel === 3) startCutscene('beforeL4', 4);
+    else if (currentLevel === 4) startCutscene('beforeL5', 5);
+  }
+
+  function pauseGame() {
+    if (gameState !== 'PLAYING') return;
+    gameState = 'PAUSED';
+    audio.setEngineHum(null);
+    showScreen('PAUSED');
+  }
+
+  function resumeGame() {
+    if (gameState !== 'PAUSED') return;
+    gameState = 'PLAYING';
+    if (currentLevel === 1) audio.setEngineHum('drone');
+    else if (currentLevel === 2 || currentLevel === 5) audio.setEngineHum('atv');
+    showScreen(null);
+  }
+
+  function startNewGame() {
+    audio.init();
+    score = 0;
+    startCutscene('intro', 1);
+  }
+
+  function goToMainMenu() {
+    gameState = 'START';
+    audio.setRain(false);
+    audio.setEngineHum(null);
+    renderLevelSelect();
+    showScreen('START');
+  }
+
+  function renderLevelSelect() {
+    levelSelectGrid.innerHTML = '';
+    LEVEL_META.forEach(m => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const locked = m.id > unlockedLevel;
+      btn.className = 'lvl-chip' + (locked ? ' locked' : '');
+      btn.innerHTML = `<span style="font-size:15px;">${locked ? '🔒' : m.icon}</span><span>L${m.id}</span>`;
+      if (!locked) {
+        btn.addEventListener('click', () => {
+          audio.init();
+          startLevel(m.id);
+        });
+      }
+      levelSelectGrid.appendChild(btn);
+    });
+  }
+  renderLevelSelect();
+
+  /* ==========================================================================
+     8. GAMEPLAY UPDATE LOGIC (5 DISTINCT LEVELS)
+     ========================================================================== */
+  function updateGameplay(dt) {
+    levelTime += dt;
+    if (invulnTimer > 0) invulnTimer -= dt;
+    if (jumpBufferTimer > 0) jumpBufferTimer -= dt;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
+
+    if (currentLevel === 1) updateLevel1Drone(dt);
+    else if (currentLevel === 2) updateLevel2ATV(dt);
+    else if (currentLevel === 3) updateLevel3Swim(dt);
+    else if (currentLevel === 4) updateLevel4Sprint(dt);
+    else if (currentLevel === 5) updateLevel5Boss(dt);
+
+    updateParticles(dt);
+    updateHUD();
+  }
+
+  // LEVEL 1: NIGHT DRONE RECON
+  function updateLevel1Drone(dt) {
+    scrollX += 90 * dt;
+    const spd = 230;
+    if (keys.left) player.x -= spd * dt;
+    if (keys.right) player.x += spd * dt;
+    if (keys.up) player.y -= spd * dt;
+    if (keys.down) player.y += spd * dt;
+
+    player.x = Math.max(40, Math.min(W - 40, player.x));
+    player.y = Math.max(115, Math.min(545, player.y));
+
+    // Scan blips with green scanner cone below drone
+    let totalProg = 0;
+    for (const b of scanBlips) {
+      if (b.done) {
+        totalProg += 1;
+        continue;
+      }
+      const dx = Math.abs(player.x - b.x);
+      const dy = b.y - player.y;
+      if (dx < 52 && dy > 15 && dy < 165) {
+        b.progress += dt * 0.72;
+        if (Math.random() < 0.2) spawnParticles(b.x, b.y, 1, '#34d399', 20, 60, 2, 3.5, -40, 0.35);
+        if (b.progress >= 1) {
+          b.progress = 1;
+          b.done = true;
+          scannedCount++;
+          score += 200;
+          audio.sfxScanLock();
+          spawnParticles(b.x, b.y, 18, '#34d399', 60, 180, 2.5, 5, 60, 0.6);
+        }
+      }
+      totalProg += b.progress;
+    }
+    levelProgress = totalProg / scanBlips.length;
+    if (scannedCount >= scanBlips.length) {
+      completeLevel();
+      return;
+    }
+
+    // Spawn owls & storm gusts
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = 1.35 + Math.random() * 0.7;
+      const isOwl = Math.random() < 0.65;
+      obstacles.push({
+        type: isOwl ? 'owl' : 'storm',
+        x: W + 40,
+        y: 130 + Math.random() * 390,
+        vx: -(130 + Math.random() * 80),
+        r: isOwl ? 20 : 28,
+        phase: Math.random() * 6
+      });
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      o.x += o.vx * dt;
+      o.phase += dt * 5;
+      if (o.type === 'owl') o.y += Math.sin(o.phase) * 45 * dt;
+      if (o.x < -60) {
+        obstacles.splice(i, 1);
+        continue;
+      }
+      const dist = Math.hypot(player.x - o.x, player.y - o.y);
+      if (dist < o.r + 18) {
+        damagePlayer();
+      }
+    }
+  }
+
+  // SHARED GROUND PLATFORMER PHYSICS (LEVELS 2, 4, 5)
+  function updateGroundPlayer(dt, moveSpeed, jumpVel) {
+    if (keys.left) player.x -= moveSpeed * dt;
+    if (keys.right) player.x += moveSpeed * dt;
+    player.x = Math.max(55, Math.min(W - 85, player.x));
+
+    if (player.onGround) {
+      player.coyoteTimer = 0.14; // generous coyote time
+      player.jumpsLeft = 2;
+    } else {
+      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+
+    if (jumpBufferTimer > 0 && (player.coyoteTimer > 0 || player.jumpsLeft > 0)) {
+      const isDouble = player.coyoteTimer <= 0;
+      player.vy = isDouble ? jumpVel * 0.9 : jumpVel;
+      player.onGround = false;
+      player.coyoteTimer = 0;
+      player.jumpsLeft = Math.max(0, player.jumpsLeft - 1);
+      jumpBufferTimer = 0;
+      audio.sfxJump(isDouble);
+      spawnMudSplash(player.x, player.y, false);
+    }
+
+    player.vy += 1280 * dt;
+    player.y += player.vy * dt;
+
+    if (player.y >= GROUND_Y) {
+      if (!player.onGround && player.vy > 200) {
+        spawnMudSplash(player.x, GROUND_Y, true);
+        audio.sfxMud();
+      }
+      player.y = GROUND_Y;
+      player.vy = 0;
+      player.onGround = true;
+    }
+  }
+
+  // LEVEL 2: QUAD BIKE MUDDY RAINFOREST TRAIL
+  function updateLevel2ATV(dt) {
+    const worldSpeed = 275;
+    scrollX += worldSpeed * dt;
+    player.wheelAngle += dt * 16;
+    player.bounce = player.onGround ? Math.sin(levelTime * 22) * 2.2 : 0;
+
+    updateGroundPlayer(dt, 185, -540);
+
+    if (player.onGround && Math.random() < 0.35) {
+      spawnParticles(player.x - 28, GROUND_Y - 2, 1, '#6b4423', 30, 90, 2, 4, 340, 0.32);
+    }
+
+    levelProgress = Math.min(1, levelTime / 26);
+    score += dt * 22;
+    if (levelProgress >= 1) {
+      completeLevel();
+      return;
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = 1.25 + Math.random() * 0.65;
+      const r = Math.random();
+      const type = r < 0.38 ? 'log' : (r < 0.72 ? 'rock' : 'puddle');
+      obstacles.push({
+        type,
+        x: W + 50,
+        y: GROUND_Y,
+        w: type === 'puddle' ? 68 : 44,
+        h: type === 'puddle' ? 14 : (type === 'log' ? 30 : 34),
+        splashed: false
+      });
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      o.x -= worldSpeed * dt;
+      if (o.x < -80) {
+        obstacles.splice(i, 1);
+        continue;
+      }
+      const dx = Math.abs(player.x - o.x);
+      const dy = GROUND_Y - player.y;
+      if (o.type === 'puddle') {
+        if (dx < 40 && dy < 12 && !o.splashed) {
+          o.splashed = true;
+          spawnWaterSplash(o.x, GROUND_Y - 4, 16);
+          spawnMudSplash(o.x, GROUND_Y - 2, true);
+          audio.sfxSplash();
+          score += 35;
+        }
+      } else {
+        if (dx < 34 && dy < o.h - 4) {
+          damagePlayer();
+        }
+      }
+    }
+  }
+
+  // LEVEL 3: FLOODED RIVER CROSSING (SWIMMING)
+  function updateLevel3Swim(dt) {
+    const riverSpeed = 215;
+    scrollX += riverSpeed * dt;
+    const spd = 210;
+    if (keys.left) player.x -= spd * dt;
+    if (keys.right) player.x += spd * dt;
+    if (keys.up) player.y -= spd * dt;
+    if (keys.down) player.y += spd * dt;
+
+    player.x = Math.max(48, Math.min(W - 60, player.x));
+    player.y = Math.max(195, Math.min(600, player.y));
+
+    if (Math.random() < 0.28) spawnBubbles(player.x - 24, player.y, 1);
+    if (player.y < 218 && Math.random() < 0.2) spawnWaterSplash(player.x, 198, 2);
+
+    levelProgress = Math.min(1, levelTime / 24);
+    score += dt * 24;
+    if (levelProgress >= 1) {
+      completeLevel();
+      return;
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = 1.05 + Math.random() * 0.55;
+      const r = Math.random();
+      const type = r < 0.35 ? 'float_log' : (r < 0.7 ? 'fish' : 'river_rock');
+      obstacles.push({
+        type,
+        x: W + 50,
+        y: type === 'float_log' ? 205 + Math.random() * 50 : (type === 'river_rock' ? 530 + Math.random() * 60 : 260 + Math.random() * 290),
+        vx: type === 'fish' ? -(riverSpeed + 65) : -riverSpeed,
+        r: type === 'fish' ? 18 : 24,
+        phase: Math.random() * 6
+      });
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      o.x += o.vx * dt;
+      o.phase += dt * 4;
+      if (o.type === 'fish') o.y += Math.sin(o.phase) * 35 * dt;
+      if (o.x < -70) {
+        obstacles.splice(i, 1);
+        continue;
+      }
+      const dist = Math.hypot(player.x - o.x, player.y - o.y);
+      if (dist < o.r + 16) {
+        damagePlayer();
+      }
+    }
+  }
+
+  // LEVEL 4: RAINFOREST SPRINT (RUNNING & DOUBLE-JUMPING)
+  function updateLevel4Sprint(dt) {
+    const runSpeed = 255;
+    scrollX += runSpeed * dt;
+    updateGroundPlayer(dt, 195, -550);
+
+    if (player.onGround && Math.random() < 0.25) {
+      spawnParticles(player.x - 10, GROUND_Y, 1, '#5c3a21', 25, 75, 2, 3.5, 320, 0.3);
+    }
+
+    levelProgress = Math.min(1, levelTime / 25);
+    score += dt * 26;
+    if (levelProgress >= 1) {
+      completeLevel();
+      return;
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = 1.2 + Math.random() * 0.6;
+      const r = Math.random();
+      const type = r < 0.36 ? 'trap' : (r < 0.7 ? 'vines' : 'cliff_rock');
+      obstacles.push({
+        type,
+        x: W + 45,
+        y: GROUND_Y,
+        w: 42,
+        h: type === 'cliff_rock' ? 42 : 30
+      });
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      o.x -= runSpeed * dt;
+      if (o.x < -60) {
+        obstacles.splice(i, 1);
+        continue;
+      }
+      const dx = Math.abs(player.x - o.x);
+      const dy = GROUND_Y - player.y;
+      if (dx < 26 && dy < o.h - 4) {
+        damagePlayer();
+      }
+    }
+  }
+
+  // LEVEL 5: FINAL CHASE — CATCH THE THIEF! (QUAD BIKE FINALE)
+  function updateLevel5Boss(dt) {
+    const chaseSpeed = 315;
+    scrollX += chaseSpeed * dt;
+    player.wheelAngle += dt * 20;
+    player.bounce = player.onGround ? Math.sin(levelTime * 26) * 2.5 : 0;
+
+    updateGroundPlayer(dt, 200, -565);
+
+    if (player.onGround && Math.random() < 0.4) {
+      spawnParticles(player.x - 30, GROUND_Y - 2, 1, '#5c3a21', 40, 110, 2, 4.5, 360, 0.34);
+    }
+
+    // Thief rides ahead and gradually gets closer as progress fills
+    levelProgress = Math.min(1, levelTime / 28);
+    score += dt * 32;
+    thief.x = 385 - levelProgress * 145 + Math.sin(levelTime * 3) * 18;
+    thief.y = GROUND_Y + Math.sin(levelTime * 24) * 2;
+
+    if (levelProgress >= 1) {
+      completeLevel();
+      return;
+    }
+
+    // Thief throws crates & trail spawns ramps/puddles
+    thief.throwTimer -= dt;
+    if (thief.throwTimer <= 0) {
+      thief.throwTimer = 1.25 + Math.random() * 0.55;
+      obstacles.push({
+        type: 'crate',
+        x: thief.x - 20,
+        y: GROUND_Y - 12,
+        vx: -230,
+        vy: -240,
+        w: 32,
+        h: 32
+      });
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = 2.1 + Math.random() * 0.9;
+      const isRamp = Math.random() < 0.55;
+      obstacles.push({
+        type: isRamp ? 'ramp' : 'puddle',
+        x: W + 60,
+        y: GROUND_Y,
+        w: isRamp ? 56 : 68,
+        h: isRamp ? 24 : 14,
+        used: false
+      });
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      if (o.type === 'crate') {
+        o.x += o.vx * dt;
+        o.vy += 900 * dt;
+        o.y += o.vy * dt;
+        if (o.y >= GROUND_Y) {
+          o.y = GROUND_Y;
+          o.vy = -120;
+        }
+        if (Math.abs(player.x - o.x) < 32 && Math.abs(player.y - o.y) < 34) {
+          damagePlayer();
+          obstacles.splice(i, 1);
+          continue;
+        }
+      } else {
+        o.x -= chaseSpeed * dt;
+        const dx = Math.abs(player.x - o.x);
+        const dy = GROUND_Y - player.y;
+        if (o.type === 'ramp' && dx < 32 && dy < 16 && !o.used) {
+          o.used = true;
+          player.vy = -660;
+          player.onGround = false;
+          audio.sfxRamp();
+          score += 75;
+          spawnMudSplash(o.x, GROUND_Y, true);
+        } else if (o.type === 'puddle' && dx < 40 && dy < 12 && !o.used) {
+          o.used = true;
+          spawnWaterSplash(o.x, GROUND_Y - 4, 16);
+          audio.sfxSplash();
+          score += 40;
+        }
+      }
+      if (o.x < -80) obstacles.splice(i, 1);
+    }
+  }
+
+  /* ==========================================================================
+     9. STYLIZED 2D VECTOR ART RENDERING
+     ========================================================================== */
+  function drawRainforestBackground(speedOffset, isSunrise = false) {
+    // Sky Gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    if (isSunrise) {
+      sky.addColorStop(0, '#1e3a5f');
+      sky.addColorStop(0.35, '#f97316');
+      sky.addColorStop(0.62, '#fde047');
+      sky.addColorStop(1, '#14532d');
+    } else {
+      sky.addColorStop(0, '#020b14');
+      sky.addColorStop(0.45, '#062426');
+      sky.addColorStop(0.8, '#0b3830');
+      sky.addColorStop(1, '#041412');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    if (isSunrise) {
+      // Glowing Sun
+      const sunGrad = ctx.createRadialGradient(W / 2, 260, 12, W / 2, 260, 150);
+      sunGrad.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+      sunGrad.addColorStop(0.4, 'rgba(251, 146, 60, 0.45)');
+      sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(W / 2, 260, 150, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Far Parallax Canopy Silhouettes
+    const farOff = (speedOffset * 0.2) % 180;
+    ctx.fillStyle = isSunrise ? '#14532d' : '#051e20';
+    for (let x = -180; x < W + 180; x += 90) {
+      const px = x - farOff;
+      ctx.beginPath();
+      ctx.arc(px + 45, 340, 68, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(px + 34, 340, 22, 320);
+    }
+
+    // Mid Parallax Emerald Trees
+    const midOff = (speedOffset * 0.45) % 150;
+    ctx.fillStyle = isSunrise ? '#166534' : '#082c28';
+    for (let x = -150; x < W + 150; x += 150) {
+      const px = x - midOff;
+      ctx.fillRect(px + 55, 290, 28, 340);
+      ctx.beginPath();
+      ctx.arc(px + 69, 285, 62, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft Mist Band
+    if (!isSunrise) {
+      const mist = ctx.createLinearGradient(0, 420, 0, 620);
+      mist.addColorStop(0, 'rgba(52, 211, 153, 0)');
+      mist.addColorStop(0.5, 'rgba(52, 211, 153, 0.08)');
+      mist.addColorStop(1, 'rgba(52, 211, 153, 0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, 420, W, 200);
+    }
+
+    // Glowing Fireflies
+    if (!isSunrise) {
+      for (const f of fireflies) {
+        const glow = 0.35 + 0.65 * Math.abs(Math.sin(globalTime * 2.4 + f.phase));
+        ctx.fillStyle = `rgba(167, 243, 208, ${glow})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawRain(dt) {
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (const r of rainDrops) {
+      r.y += r.speed * dt;
+      r.x -= r.speed * 0.16 * dt;
+      if (r.y > H) { r.y = -20; r.x = Math.random() * (W + 80); }
+      if (r.x < -20) r.x = W + 20;
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x - 3, r.y + r.len);
+    }
+    ctx.stroke();
+  }
+
+  function drawMuddyGround() {
+    // Wet Mud Trail
+    const grad = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+    grad.addColorStop(0, '#3f2718');
+    grad.addColorStop(0.18, '#29180e');
+    grad.addColorStop(1, '#120a06');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+    // Wet Reflective Top Rim
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+    ctx.fillRect(0, GROUND_Y, W, 4);
+
+    // Scrolling Grass/Mud Tufts
+    const off = scrollX % 60;
+    ctx.fillStyle = '#15803d';
+    for (let x = -60; x < W + 60; x += 60) {
+      ctx.beginPath();
+      ctx.arc(x - off + 20, GROUND_Y + 2, 8, Math.PI, 0);
+      ctx.fill();
+    }
+  }
+
+  // Draw Kimi on Sporty Black & Orange Quad Bike (ATV)
+  function drawATV(x, y, wheelAng, showHeadlight = true) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Bright LED Headlight Cone
+    if (showHeadlight) {
+      const beam = ctx.createLinearGradient(25, -24, 240, -10);
+      beam.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
+      beam.addColorStop(1, 'rgba(254, 249, 195, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(28, -26);
+      ctx.lineTo(240, -78);
+      ctx.lineTo(240, 12);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Kimi Rider (Camo + Vest + Glowing Green NVG)
+    ctx.fillStyle = '#166534'; // Camo torso
+    ctx.fillRect(-14, -56, 20, 24);
+    ctx.fillStyle = '#1f2937'; // Tactical vest
+    ctx.fillRect(-12, -53, 16, 16);
+    ctx.fillStyle = '#fcd34d'; // Head
+    ctx.beginPath();
+    ctx.arc(-3, -64, 9, 0, Math.PI * 2);
+    ctx.fill();
+    // Camo Helmet
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.arc(-3, -67, 10, Math.PI, 0);
+    ctx.fill();
+    // Glowing Green Night-Vision Goggles
+    ctx.fillStyle = '#22c55e';
+    ctx.shadowColor = '#4ade80';
+    ctx.shadowBlur = 10;
+    ctx.fillRect(1, -66, 8, 5);
+    ctx.shadowBlur = 0;
+
+    // Sporty Black & Orange ATV Chassis
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.moveTo(-34, -18);
+    ctx.lineTo(-24, -34);
+    ctx.lineTo(24, -34);
+    ctx.lineTo(36, -18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Aggressive Orange Fairing Stripe
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(-26, -28);
+    ctx.lineTo(18, -32);
+    ctx.lineTo(30, -22);
+    ctx.lineTo(-20, -20);
+    ctx.closePath();
+    ctx.fill();
+
+    // Headlight Bulb
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(28, -29, 6, 6);
+
+    // Spinning Off-Road Tires
+    [-22, 22].forEach(wx => {
+      ctx.save();
+      ctx.translate(wx, -13);
+      ctx.rotate(wheelAng);
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-7, 0); ctx.lineTo(7, 0);
+      ctx.moveTo(0, -7); ctx.lineTo(0, 7);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  // Draw Kimi's Glowing Tactical Drone
+  function drawDrone(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Green Scanner Cone
+    const cone = ctx.createLinearGradient(0, 10, 0, 155);
+    cone.addColorStop(0, 'rgba(52, 211, 153, 0.45)');
+    cone.addColorStop(1, 'rgba(52, 211, 153, 0)');
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(-10, 10);
+    ctx.lineTo(-56, 155);
+    ctx.lineTo(56, 155);
+    ctx.lineTo(10, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Drone Body
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(-24, -6, 48, 12);
+    ctx.fillStyle = '#10b981';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(0, 2, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Spinning Rotors
+    const spin = Math.sin(globalTime * 45) * 14;
+    ctx.strokeStyle = '#a7f3d0';
+    ctx.lineWidth = 2.5;
+    [-22, 22].forEach(rx => {
+      ctx.beginPath();
+      ctx.moveTo(rx - spin, -10);
+      ctx.lineTo(rx + spin, -10);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // Draw Kimi Running / Swimming
+  function drawKimiOnFoot(x, y, isSwimming = false) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (isSwimming) ctx.rotate(0.25);
+
+    const legSwing = Math.sin(globalTime * 16) * 9;
+    // Legs
+    ctx.strokeStyle = '#14532d';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-3, -18); ctx.lineTo(-3 + legSwing, -2);
+    ctx.moveTo(4, -18); ctx.lineTo(4 - legSwing, -2);
+    ctx.stroke();
+
+    // Camo Torso & Vest
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(-11, -40, 22, 24);
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(-9, -37, 18, 15);
+    // Head + Helmet + Glowing NVGs
+    ctx.fillStyle = '#fcd34d';
+    ctx.beginPath();
+    ctx.arc(0, -48, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.arc(0, -51, 10, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#22c55e';
+    ctx.shadowColor = '#4ade80';
+    ctx.shadowBlur = 10;
+    ctx.fillRect(3, -50, 8, 5);
+    ctx.shadowBlur = 0;
+
+    ctx.restore();
+  }
+
+  // Draw Fleeing Forest Thief (Level 5)
+  function drawThief(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Dark Getaway Bike
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(-26, -28, 52, 16);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-22, -24, 18, 5);
+    [-18, 18].forEach(wx => {
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.arc(wx, -12, 12, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    // Thief Figure (Dark Hoodie + Mask)
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(-10, -52, 20, 24);
+    ctx.beginPath();
+    ctx.arc(0, -58, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillRect(-6, -60, 10, 4);
+    ctx.restore();
+  }
+
+  /* ==========================================================================
+     10. CUTSCENE & VICTORY ILLUSTRATIONS
+     ========================================================================== */
+  function drawCutsceneScene(dt) {
+    const list = CUTSCENES[activeCutsceneKey];
+    const scene = (list && list[cutsceneIndex]) ? list[cutsceneIndex].scene : 'tent';
+
+    drawRainforestBackground(globalTime * 15, false);
+
+    if (scene === 'tent' || scene === 'tent_alert') {
+      // Camp Tent Interior
+      ctx.fillStyle = '#0f2e24';
+      ctx.beginPath();
+      ctx.moveTo(35, 580);
+      ctx.lineTo(W / 2, 170);
+      ctx.lineTo(W - 35, 580);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Glowing Tactical Radar Screen
+      const rx = W / 2, ry = 370;
+      ctx.fillStyle = '#022c22';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 86, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Radar Sweep
+      const ang = globalTime * 2.8;
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx + Math.cos(ang) * 82, ry + Math.sin(ang) * 82);
+      ctx.stroke();
+
+      // Suspicious Flashing Red Blip
+      if (scene === 'tent_alert' && Math.sin(globalTime * 14) > 0) {
+        ctx.fillStyle = '#ef4444';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(rx + 36, ry - 26, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      drawKimiOnFoot(135, 540, false);
+    } else if (scene === 'drone_launch') {
+      drawMuddyGround();
+      drawKimiOnFoot(160, GROUND_Y, false);
+      drawDrone(270, 320 + Math.sin(globalTime * 4) * 14);
+    } else if (scene === 'elephant_note') {
+      drawMuddyGround();
+      // Respectful, cartoon-friendly resting elephant
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.ellipse(275, GROUND_Y - 38, 66, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(212, GROUND_Y - 46, 30, 0, Math.PI * 2);
+      ctx.fill();
+      // Ear & Trunk
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.ellipse(228, GROUND_Y - 48, 16, 24, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Paper Note
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(145, GROUND_Y - 115, 160, 56);
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(145, GROUND_Y - 115, 160, 56);
+      ctx.fillStyle = '#991b1b';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('THE FOREST IS MINE!', 225, GROUND_Y - 82);
+      ctx.textAlign = 'left';
+      drawKimiOnFoot(105, GROUND_Y, false);
+    } else if (scene === 'villagers') {
+      drawMuddyGround();
+      drawKimiOnFoot(130, GROUND_Y, false);
+      // Friendly Villagers
+      [260, 325].forEach((vx, idx) => {
+        ctx.fillStyle = idx === 0 ? '#ea580c' : '#2563eb';
+        ctx.fillRect(vx - 11, GROUND_Y - 40, 22, 40);
+        ctx.fillStyle = '#fdba74';
+        ctx.beginPath();
+        ctx.arc(vx, GROUND_Y - 49, 10, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (scene === 'pursuit_run') {
+      drawMuddyGround();
+      drawKimiOnFoot(190, GROUND_Y, false);
+    } else if (scene === 'pursuit_boss') {
+      drawMuddyGround();
+      drawATV(150, GROUND_Y, globalTime * 12, true);
+      drawThief(345, GROUND_Y);
+    }
+
+    drawRain(dt);
+  }
+
+  function drawVictoryScene(dt) {
+    drawRainforestBackground(globalTime * 10, true);
+    // Lush Green Sunrise Meadow
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, 480, W, H - 480);
+
+    // Happy Safe Elephant
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.ellipse(345, 448, 44, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(305, 434, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Victorious Kimi
+    drawKimiOnFoot(145, 485, false);
+
+    // Handcuffed Thief
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(218, 448, 18, 36);
+    ctx.beginPath();
+    ctx.arc(227, 440, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(216, 464, 22, 5);
+
+    // Animated Confetti
+    for (const c of confetti) {
+      c.y += c.vy * dt;
+      c.x += c.vx * dt;
+      c.rot += c.vrot * dt;
+      if (c.y > H + 20) { c.y = -20; c.x = Math.random() * W; }
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+      ctx.restore();
+    }
+  }
+
+  /* ==========================================================================
+     11. MAIN GAMEPLAY RENDERER
+     ========================================================================== */
+  function drawGameplay(dt) {
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    }
+
+    drawRainforestBackground(scrollX, false);
+
+    if (currentLevel === 1) {
+      // Radar Blips
+      for (const b of scanBlips) {
+        const pulse = 18 + Math.sin(globalTime * 6) * 5;
+        ctx.strokeStyle = b.done ? '#34d399' : '#facc15';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, pulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = b.done ? '#10b981' : '#fde047';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!b.done && b.progress > 0) {
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(b.x - 24, b.y + 24, 48, 7);
+          ctx.fillStyle = '#34d399';
+          ctx.fillRect(b.x - 24, b.y + 24, 48 * b.progress, 7);
+        }
+      }
+
+      // Owls & Storms
+      for (const o of obstacles) {
+        if (o.type === 'owl') {
+          ctx.fillStyle = '#78350f';
+          ctx.beginPath();
+          ctx.ellipse(o.x, o.y, 18, 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(o.x - 7, o.y - 2, 3.5, 0, Math.PI * 2);
+          ctx.arc(o.x + 2, o.y - 2, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.fillText('⚡', o.x - 9, o.y + 6);
+        }
+      }
+
+      if (invulnTimer <= 0 || Math.floor(globalTime * 16) % 2 === 0) {
+        drawDrone(player.x, player.y);
+      }
+    } else if (currentLevel === 3) {
+      // Flooded Shimmering River
+      const water = ctx.createLinearGradient(0, 185, 0, H);
+      water.addColorStop(0, 'rgba(14, 116, 144, 0.78)');
+      water.addColorStop(0.5, 'rgba(8, 51, 68, 0.92)');
+      water.addColorStop(1, 'rgba(2, 20, 30, 0.98)');
+      ctx.fillStyle = water;
+      ctx.fillRect(0, 185, W, H - 185);
+
+      // Shimmering Waves
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+      ctx.lineWidth = 2;
+      const wOff = scrollX % 50;
+      ctx.beginPath();
+      for (let x = -50; x < W + 50; x += 50) {
+        ctx.moveTo(x - wOff, 188);
+        ctx.quadraticCurveTo(x - wOff + 25, 180, x - wOff + 50, 188);
+      }
+      ctx.stroke();
+
+      // River Obstacles
+      for (const o of obstacles) {
+        if (o.type === 'float_log') {
+          ctx.fillStyle = '#713f12';
+          ctx.fillRect(o.x - 28, o.y - 10, 56, 20);
+        } else if (o.type === 'fish') {
+          ctx.fillStyle = '#fb923c';
+          ctx.beginPath();
+          ctx.ellipse(o.x, o.y, 18, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(o.x + 15, o.y);
+          ctx.lineTo(o.x + 26, o.y - 9);
+          ctx.lineTo(o.x + 26, o.y + 9);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#334155';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, 24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (invulnTimer <= 0 || Math.floor(globalTime * 16) % 2 === 0) {
+        drawKimiOnFoot(player.x, player.y + 22, true);
+      }
+    } else {
+      // Ground Levels (2, 4, 5)
+      drawMuddyGround();
+
+      for (const o of obstacles) {
+        if (o.type === 'puddle') {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+          ctx.beginPath();
+          ctx.ellipse(o.x, GROUND_Y + 4, 34, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (o.type === 'log') {
+          ctx.fillStyle = '#713f12';
+          ctx.fillRect(o.x - 22, GROUND_Y - 26, 44, 26);
+          ctx.fillStyle = '#a16207';
+          ctx.beginPath();
+          ctx.arc(o.x - 22, GROUND_Y - 13, 13, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (o.type === 'rock' || o.type === 'cliff_rock') {
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.moveTo(o.x - 22, GROUND_Y);
+          ctx.lineTo(o.x - 8, GROUND_Y - o.h);
+          ctx.lineTo(o.x + 14, GROUND_Y - o.h + 8);
+          ctx.lineTo(o.x + 24, GROUND_Y);
+          ctx.closePath();
+          ctx.fill();
+        } else if (o.type === 'trap' || o.type === 'vines') {
+          ctx.fillStyle = o.type === 'trap' ? '#92400e' : '#166534';
+          ctx.fillRect(o.x - 20, GROUND_Y - 24, 40, 24);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(o.x - 16, GROUND_Y - 28, 32, 5);
+        } else if (o.type === 'ramp') {
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath();
+          ctx.moveTo(o.x - 28, GROUND_Y);
+          ctx.lineTo(o.x + 28, GROUND_Y - 24);
+          ctx.lineTo(o.x + 28, GROUND_Y);
+          ctx.closePath();
+          ctx.fill();
+        } else if (o.type === 'crate') {
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(o.x - 16, o.y - 32, 32, 32);
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(o.x - 16, o.y - 32, 32, 32);
+        }
+      }
+
+      if (currentLevel === 5) drawThief(thief.x, thief.y);
+
+      if (invulnTimer <= 0 || Math.floor(globalTime * 16) % 2 === 0) {
+        if (currentLevel === 2 || currentLevel === 5) {
+          drawATV(player.x, player.y + player.bounce, player.wheelAngle, true);
+        } else {
+          drawKimiOnFoot(player.x, player.y, false);
+        }
+      }
+    }
+
+    drawParticles();
+    drawRain(dt);
+    ctx.restore();
+  }
+
+  /* ==========================================================================
+     12. MAIN 60 FPS REQUESTANIMATIONFRAME LOOP
+     ========================================================================== */
+  let lastTime = performance.now();
+
+  function gameLoop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    globalTime += dt;
+
+    // Drift fireflies
+    for (const f of fireflies) {
+      f.x += f.vx * dt;
+      if (f.x < 0) f.x = W;
+      if (f.x > W) f.x = 0;
+    }
+
+    if (gameState === 'PLAYING') {
+      updateGameplay(dt);
+      drawGameplay(dt);
+    } else if (gameState === 'CUTSCENE') {
+      drawCutsceneScene(dt);
+    } else if (gameState === 'VICTORY') {
+      drawVictoryScene(dt);
+    } else {
+      // Live animated rainforest behind Start / Pause / LevelClear / GameOver
+      drawRainforestBackground(globalTime * 28, false);
+      drawMuddyGround();
+      drawATV(140, GROUND_Y + Math.sin(globalTime * 14) * 2, globalTime * 8, true);
+      drawRain(dt);
+    }
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  /* ==========================================================================
+     13. CLEAN UI BUTTON EVENT WIRING
+     ========================================================================== */
+  document.getElementById('btn-play').addEventListener('click', startNewGame);
+  document.getElementById('btn-cutscene-next').addEventListener('click', () => {
+    audio.init();
+    advanceCutscene();
+  });
+  document.getElementById('btn-cutscene-skip').addEventListener('click', () => {
+    audio.init();
+    startLevel(cutsceneNextLevel);
+  });
+  document.getElementById('btn-next-level').addEventListener('click', () => {
+    audio.init();
+    proceedAfterLevelClear();
+  });
+  document.getElementById('btn-pause').addEventListener('click', pauseGame);
+  document.getElementById('btn-resume').addEventListener('click', resumeGame);
+  document.getElementById('btn-restart-level').addEventListener('click', () => startLevel(currentLevel));
+  document.getElementById('btn-retry-level').addEventListener('click', () => startLevel(currentLevel));
+  document.getElementById('btn-pause-menu').addEventListener('click', goToMainMenu);
+  document.getElementById('btn-gameover-menu').addEventListener('click', goToMainMenu);
+  document.getElementById('btn-play-again').addEventListener('click', startNewGame);
+
+  document.getElementById('btn-mute').addEventListener('click', (e) => {
+    audio.init();
+    const m = audio.toggleMute();
+    e.currentTarget.textContent = m ? '🔇' : '🔊';
+  });
+
+  btnFullscreen.addEventListener('click', () => {
+    audio.init();
+    toggleFullscreen();
+  });
+
+  // Start the 60 FPS loop immediately
+  requestAnimationFrame(gameLoop);
+})();
+</script>
+</body>
+</html>
